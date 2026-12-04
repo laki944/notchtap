@@ -7,7 +7,7 @@ final class DoctorScenario: Scenario {
     override var id: String { "doctor" }
     override var title: String { "Surgeon" }
     override var emoji: String { "🩺" }
-    override var tagline: String { "Save patients — 1 surgery per session" }
+    override var tagline: String { "1 surgery per session" }
 
     override func drawPreview(in r: NSRect) {
         let yb = r.midY + 4
@@ -222,8 +222,7 @@ final class DoctorScenario: Scenario {
     override func drawCompactIcon(in r: NSRect) {
         switch phase {
         case .focus:
-            let beat = (t * 1.2).truncatingRemainder(dividingBy: 1) < 0.14 ? 1.25 : 1.0
-            drawHeart(center: NSPoint(x: r.midX, y: r.midY + 1), size: 13 * CGFloat(beat), color: .systemPink)
+            drawMiniMonitor(in: r)
         case .done, .goalDone:
             text("❤️", at: NSPoint(x: r.midX, y: r.midY), size: 13, color: .white)
         case .rest:

@@ -37,6 +37,9 @@ struct Particle {
     var size: CGFloat = 2.5
     var gravity: CGFloat = 220
     var decay: Double = 1.5
+    /// Soft particles (dust, smoke, steam) are drawn as fading blobs that grow over their life.
+    var soft = false
+    var grow: CGFloat = 0
 }
 
 final class Particles {
@@ -67,8 +70,14 @@ final class Particles {
 
     func draw(alpha: Double) {
         for p in items {
-            p.color.withAlphaComponent(min(1, max(0, p.life)) * alpha * Double(p.color.alphaComponent)).setFill()
-            NSBezierPath(ovalIn: NSRect(x: p.x - p.size / 2, y: p.y - p.size / 2, width: p.size, height: p.size)).fill()
+            let a = min(1, max(0, p.life)) * alpha * Double(p.color.alphaComponent)
+            if p.soft {
+                let r = p.size / 2 + p.grow * CGFloat(1 - min(1, max(0, p.life)))
+                Art.glow(NSPoint(x: p.x, y: p.y), radius: r, color: p.color.withAlphaComponent(a), core: 0.25)
+            } else {
+                p.color.withAlphaComponent(a).setFill()
+                NSBezierPath(ovalIn: NSRect(x: p.x - p.size / 2, y: p.y - p.size / 2, width: p.size, height: p.size)).fill()
+            }
         }
     }
 }

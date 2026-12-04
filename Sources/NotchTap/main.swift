@@ -6,6 +6,20 @@
 
 import AppKit
 
+if let i = CommandLine.arguments.firstIndex(of: "--logo"), i + 1 < CommandLine.arguments.count {
+    Logo.write(dir: CommandLine.arguments[i + 1])
+    exit(0)
+}
+if let i = CommandLine.arguments.firstIndex(of: "--gallery"), i + 1 < CommandLine.arguments.count {
+    Snapshot.gallery(dir: CommandLine.arguments[i + 1])
+    exit(0)
+}
+if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
+    let args = CommandLine.arguments
+    Snapshot.run(dir: args[i + 1], only: i + 2 < args.count ? args[i + 2] : nil)
+    exit(0)
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

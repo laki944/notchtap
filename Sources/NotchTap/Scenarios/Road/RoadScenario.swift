@@ -7,19 +7,26 @@ final class RoadScenario: Scenario {
     override var id: String { "road" }
     override var title: String { "Road Builder" }
     override var emoji: String { "🛣" }
-    override var tagline: String { "Build a road — 1 meter per minute" }
+    override var tagline: String { "1 meter of road per minute" }
 
     override func drawPreview(in r: NSRect) {
-        let gy = r.maxY - 9
-        RoadColors.grass.setFill(); NSRect(x: r.minX, y: gy + 6, width: r.width, height: r.maxY - gy - 6).fill()
+        let gy = r.maxY - 10
+        Art.vFill(NSBezierPath(rect: r), Art.rgb(0.05, 0.07, 0.13), Art.rgb(0.15, 0.16, 0.24))
+        let hills = Art.smooth([NSPoint(x: r.minX - 5, y: gy - 6), NSPoint(x: r.minX + 30, y: gy - 13), NSPoint(x: r.minX + 70, y: gy - 7),
+                                NSPoint(x: r.minX + 110, y: gy - 15), NSPoint(x: r.maxX + 5, y: gy - 8)])
+        hills.line(to: NSPoint(x: r.maxX + 5, y: gy)); hills.line(to: NSPoint(x: r.minX - 5, y: gy)); hills.close()
+        Art.vFill(hills, Art.rgb(0.08, 0.14, 0.11), Art.rgb(0.05, 0.09, 0.07))
         let front = r.minX + r.width * 0.42
-        RoadColors.asphalt.setFill(); NSRect(x: r.minX, y: gy, width: front - r.minX, height: 6).fill()
-        RoadColors.dirt.setFill(); NSRect(x: front, y: gy, width: r.maxX - front, height: 6).fill()
-        NSColor.systemYellow.setFill()
-        for x in stride(from: r.minX + 4, to: front - 10, by: 14) { NSRect(x: x, y: gy + 2.5, width: 7, height: 1).fill() }
-        drawRoller(x: front - 22 + 4 * CGFloat(sin(t * 0.9)), y: gy + 5)
-        drawCone(x: front + 10, y: gy + 1)
-        drawExcavator(origin: NSPoint(x: front + 48, y: gy + 1), t: t, scale: 0.62, working: true)
+        Art.vFill(NSBezierPath(rect: NSRect(x: r.minX, y: gy, width: r.width, height: 7)), RoadColors.dirt, Art.shade(RoadColors.dirt, -0.3))
+        Art.vFill(NSBezierPath(rect: NSRect(x: r.minX, y: gy, width: front - r.minX, height: 7)), Art.rgb(0.27, 0.27, 0.29), Art.rgb(0.15, 0.15, 0.17))
+        for x in stride(from: r.minX + 4, to: front - 10, by: 14) {
+            Art.rr(NSRect(x: x, y: gy + 3, width: 7, height: 1), 0.5).fill(with: Art.rgb(1, 0.86, 0.35, 0.9))
+        }
+        Art.vFill(NSBezierPath(rect: NSRect(x: r.minX, y: gy + 7, width: r.width, height: r.maxY - gy - 7)), Art.rgb(0.12, 0.25, 0.12), Art.rgb(0.05, 0.11, 0.06))
+        let rx = front - 24 + 6 * CGFloat(Art.keys(t / 8, [(0, [0]), (0.45, [1]), (0.55, [1]), (0.95, [0])])[0])
+        drawRoller(x: rx, y: gy + 6, turn: rx / 5, scale: 0.42)
+        drawCone(x: front + 9, y: gy + 6, scale: 0.6)
+        drawExcavator(origin: NSPoint(x: front + 46, y: gy + 6), t: t, scale: 0.42, working: true)
     }
 
     static let pxPerMeter: CGFloat = 36
@@ -226,7 +233,7 @@ final class RoadScenario: Scenario {
     override func drawCompactIcon(in r: NSRect) {
         switch phase {
         case .focus:
-            drawExcavator(origin: NSPoint(x: r.midX - 4, y: r.maxY - 4), t: t, scale: 0.5, working: true)
+            drawExcavator(origin: NSPoint(x: r.midX - 10, y: r.maxY - 3), t: t, scale: 0.4, working: true)
         case .done, .goalDone:
             text("🛣", at: NSPoint(x: r.midX, y: r.midY), size: 14, color: .white)
         case .rest:
@@ -236,7 +243,7 @@ final class RoadScenario: Scenario {
     }
 
     override func tick(dt: Double) {
-        if phase == .focus { spawnSiteParticles() }
+        if phase == .focus { spawnSiteParticles(dt: dt) }
         if phase == .goalDone, Int(t * 10) % 3 == 0 {
             let colors: [NSColor] = [.systemPink, .systemYellow, .systemGreen, .systemBlue, .systemOrange]
             particles.add(Particle(x: .random(in: 0...bounds.width), y: dropTop, vx: .random(in: -20...20),

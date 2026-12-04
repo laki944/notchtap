@@ -15,7 +15,7 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION=${VERSION:-0.3.1}
+VERSION=${VERSION:-0.3.2}
 BUILD_NUMBER=${BUILD_NUMBER:-$(date +%Y%m%d%H%M)}
 BUNDLE_ID=local.notchtap
 APP=build/NotchTap.app
@@ -80,13 +80,56 @@ codesign --verify --strict "$APP"
 
 if [[ "$1" == "dmg" ]]; then
   DMG="build/NotchTap-$VERSION.dmg"
+  RW=build/NotchTap-rw.dmg
   STAGE=build/dmg
   echo "▸ Building $DMG"
-  rm -rf "$STAGE" "$DMG"; mkdir -p "$STAGE"
+  rm -rf "$STAGE" "$DMG" "$RW"; mkdir -p "$STAGE/.background"
   cp -R "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"
-  hdiutil create -volname "NotchTap" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
-  rm -rf "$STAGE"
+  # Artwork from Resources/ (regenerate with: .build/debug/NotchTap --logo Resources)
+  HAS_BG=0
+  if [[ -f Resources/dmg-background.png && -f Resources/dmg-background@2x.png ]]; then
+    tiffutil -cathidpicheck Resources/dmg-background.png Resources/dmg-background@2x.png \
+      -out "$STAGE/.background/background.tiff" >/dev/null 2>&1 && HAS_BG=1
+  fi
+
+  hdiutil create -volname "NotchTap" -srcfolder "$STAGE" -ov -fs HFS+ -format UDRW "$RW" >/dev/null
+  MOUNT=$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | awk -F'\t' '/\/Volumes\//{print $NF}' | tail -1)
+  if [[ -n "$MOUNT" ]]; then
+    if (( HAS_BG )); then
+      # Window layout: background, icon size and positions (Finder must be scriptable; skipped if not)
+      osascript >/dev/null <<OSA || echo "  (Finder window layout skipped)"
+tell application "Finder"
+  tell disk "${MOUNT:t}"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 120, 860, 548}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 112
+    set text size of opts to 13
+    set background picture of opts to file ".background:background.tiff"
+    set position of item "NotchTap.app" of container window to {180, 220}
+    set position of item "Applications" of container window to {480, 220}
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+OSA
+    fi
+    # volume icon last: Finder's layout pass can drop it
+    if [[ -f "$APP/Contents/Resources/AppIcon.icns" ]]; then
+      cp "$APP/Contents/Resources/AppIcon.icns" "$MOUNT/.VolumeIcon.icns"
+      xcrun SetFile -a C "$MOUNT" 2>/dev/null || SetFile -a C "$MOUNT" 2>/dev/null || echo "  (volume icon flag not set: SetFile missing)"
+    fi
+    sync
+    hdiutil detach "$MOUNT" -quiet || hdiutil detach "$MOUNT" -force -quiet
+  fi
+  hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
+  rm -f "$RW"; rm -rf "$STAGE"
   [[ -n "$IDENTITY" ]] && codesign --force --sign "$IDENTITY" "$DMG"
 
   if [[ -n "$NOTARY_PROFILE" ]]; then

@@ -27,6 +27,9 @@ final class EngineView: NSView {
     private(set) var hoverPoint: NSPoint?
     private var pinnedUntil: CFTimeInterval = 0
     private var hoverTime = 0.0
+    /// Wings tucked away while the mouse is on other menu bar items, so they aren't covered.
+    private var wingsTucked = false
+    private var wingsReturnAt: CFTimeInterval = 0
     private var outsideTime = 0.0
     private var confirmUntil: CFTimeInterval = 0
     private var showPicker = false
@@ -99,6 +102,49 @@ final class EngineView: NSView {
         setExpanded(true, pinFor: 4)
     }
 
+    // MARK: Snapshots (offscreen rendering for development, see App/Snapshot.swift)
+
+    func snapshotSetup(phase: Phase, progress: Double, duration: TimeInterval) {
+        store.phase = phase
+        store.duration = duration
+        store.endDate = phase == .focus || phase == .rest ? Date().addingTimeInterval(duration * (1 - progress)) : nil
+        expanded = true
+        showPicker = false
+        curW = bounds.width; curH = bounds.height
+    }
+
+    /// The panel as it looks fully open, rendered at 2x. Draws offscreen,
+    /// so it needs no Screen Recording permission.
+    func capturePanel() -> NSBitmapImageRep? {
+        let saved = (expanded, curW, curH)
+        expanded = true; curW = bounds.width; curH = bounds.height
+        defer { expanded = saved.0; curW = saved.1; curH = saved.2; needsDisplay = true }
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2), pixelsHigh: Int(bounds.height * 2),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = bounds.size
+        cacheDisplay(in: bounds, to: rep)
+        return rep
+    }
+
+    /// Snapshot helpers: show the collapsed bar, or the scenario picker.
+    func snapshotCollapsed() {
+        expanded = false
+        curW = notchWidth + (compactVisible ? 2 * Self.wing : 0); curH = barHeight
+    }
+    func snapshotPicker() {
+        store.phase = .idle
+        expanded = true
+        showPicker = true
+        curW = bounds.width; curH = bounds.height
+    }
+
+    func snapshotAdvance(_ dt: Double) {
+        sceneT += dt
+        scenario.tick(dt: dt)
+        particles.update(dt, floor: bounds.height)
+    }
+
     // MARK: Actions
 
     private func startSession(_ seconds: TimeInterval) {
@@ -156,7 +202,7 @@ final class EngineView: NSView {
 
         let targetW: CGFloat, targetH: CGFloat
         if expanded { targetW = bounds.width; targetH = bounds.height }
-        else if compactVisible { targetW = notchWidth + 2 * Self.wing; targetH = barHeight }
+        else if compactVisible && !wingsTucked { targetW = notchWidth + 2 * Self.wing; targetH = barHeight }
         else { targetW = notchWidth; targetH = barHeight }
         let k = CGFloat(1 - exp(-dt * 13))
         let animating = abs(targetW - curW) > 0.3 || abs(targetH - curH) > 0.3
@@ -178,9 +224,19 @@ final class EngineView: NSView {
         guard let wf = window?.frame else { return }
         let m = NSEvent.mouseLocation
         if !expanded {
-            let w = notchWidth + (compactVisible ? 2 * Self.wing : 0)
-            let hot = NSRect(x: wf.midX - w / 2, y: wf.maxY - barHeight, width: w, height: barHeight)
+            // Only the notch itself opens the panel. Anywhere else in the menu bar (the wings included)
+            // tucks the wings away, so other apps' menu bar items underneath stay visible and clickable.
+            let notchHot = NSRect(x: wf.midX - notchWidth / 2, y: wf.maxY - barHeight, width: notchWidth, height: barHeight)
                 .insetBy(dx: -4, dy: -4)
+            let screen = window?.screen?.frame ?? wf
+            let inMenuBar = m.y >= screen.maxY - barHeight - 1 && m.x >= screen.minX && m.x <= screen.maxX
+            if inMenuBar && !notchHot.contains(m) {
+                wingsTucked = true
+                wingsReturnAt = now + 0.8
+            } else if notchHot.contains(m) || now > wingsReturnAt {
+                wingsTucked = false
+            }
+            let hot = notchHot
             if hot.contains(m) {
                 hoverTime += dt
                 if hoverTime >= Self.hoverDelay { setExpanded(true) }
@@ -374,6 +430,11 @@ final class EngineView: NSView {
         }
     }
 
+    /// Soft dark backdrop that keeps titles and buttons readable over a busy scene.
+    private func drawScrim(center: NSPoint, width: CGFloat, alpha: Double) {
+        Art.glow(center, radius: width / 2, color: NSColor.black.withAlphaComponent(0.7 * alpha), squash: 0.22, core: 0.45)
+    }
+
     /// Scenario picker: cards with a live preview, title and short tagline.
     private func drawPicker(alpha: Double) {
         let white = NSColor.white.withAlphaComponent(alpha)
@@ -485,20 +546,22 @@ final class EngineView: NSView {
 
         case .done, .goalDone:
             scenario.drawScene(alpha: alpha)
+            drawScrim(center: NSPoint(x: bounds.midX, y: dropTop + 38), width: 330, alpha: alpha)
             let goal = store.phase == .goalDone
             Draw.text(goal ? scenario.goalTitle() : scenario.doneTitle(), at: NSPoint(x: bounds.midX, y: dropTop + 14),
                       size: 15, weight: .bold, color: white)
             let (a, b) = pairRects()
             let restLabel = "\(scenario.restIcon) Break \(durationLabel(restDuration))"
             Draw.button(a, title: restLabel,
-                        fill: NSColor.systemTeal.withAlphaComponent(alpha * (hoverPoint.map { a.contains($0) } ?? false ? 0.7 : 0.4)),
+                        fill: NSColor.systemTeal.withAlphaComponent(alpha * (hoverPoint.map { a.contains($0) } ?? false ? 0.85 : 0.6)),
                         textColor: white)
             Draw.button(b, title: goal ? scenario.goalNextLabel : scenario.nextLabel,
-                        fill: NSColor.systemOrange.withAlphaComponent(alpha * (hoverPoint.map { b.contains($0) } ?? false ? 0.7 : 0.4)),
+                        fill: NSColor.systemOrange.withAlphaComponent(alpha * (hoverPoint.map { b.contains($0) } ?? false ? 0.85 : 0.6)),
                         textColor: white)
 
         case .rest:
             scenario.drawScene(alpha: alpha)
+            drawScrim(center: NSPoint(x: bounds.midX - 40, y: dropTop + 24), width: 300, alpha: alpha)
             Draw.text("Break · \(scenario.restStatus())", at: NSPoint(x: bounds.midX - 40, y: dropTop + 14),
                       size: 13, weight: .bold, color: white)
             Draw.text(clock(remaining), at: NSPoint(x: bounds.midX - 40, y: dropTop + 34), size: 20, weight: .bold,

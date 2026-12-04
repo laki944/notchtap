@@ -6,7 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private let road = RoadScenario()
     private let forest = ForestScenario()
     private let doctor = DoctorScenario()
-    private lazy var view = EngineView(scenarios: [road, forest, doctor])
+    private let rocket = RocketScenario()
+    private lazy var view = EngineView(scenarios: [road, forest, doctor, rocket])
     private let panel = NotchPanel()
     private var statusItem: NSStatusItem!
     private var hotKeyRef: EventHotKeyRef?
@@ -70,7 +71,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         newRoute.isEnabled = view.canSwitchScenario
         menu.addItem(newRoute)
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Save screenshot", action: #selector(saveScreenshot), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "NotchTap on GitHub ↗", action: #selector(openRepo), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit NotchTap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+    }
+
+    /// Saves the open panel as a PNG in ~/Pictures/NotchTap, copies it to the clipboard and shows it in Finder.
+    /// (Pictures, unlike Desktop, needs no folder-access prompt.)
+    @objc private func saveScreenshot() {
+        guard let rep = view.capturePanel(), let png = rep.representation(using: .png, properties: [:]) else { NSSound.beep(); return }
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/NotchTap", isDirectory: true)
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let url = dir.appendingPathComponent("NotchTap \(view.scenario.title) \(f.string(from: Date())).png")
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try png.write(to: url)
+        } catch { NSSound.beep(); return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setData(png, forType: .png)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    @objc private func openRepo() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/laki944/notchtap")!)
     }
 
     private func layout() {
