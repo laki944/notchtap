@@ -15,7 +15,7 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION=${VERSION:-0.3.0}
+VERSION=${VERSION:-0.3.1}
 BUILD_NUMBER=${BUILD_NUMBER:-$(date +%Y%m%d%H%M)}
 BUNDLE_ID=local.notchtap
 APP=build/NotchTap.app

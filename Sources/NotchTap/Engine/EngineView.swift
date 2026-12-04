@@ -19,6 +19,8 @@ final class EngineView: NSView {
     var hasNotch = true
     var onExpandChange: ((Bool) -> Void)?
     var onScenarioChange: (() -> Void)?
+    /// Builds the app menu (scenarios, Quit, …) shown from the ⋯ button or a right-click.
+    var makeMenu: (() -> NSMenu)?
 
     private(set) var expanded = false
     private(set) var sceneT: Double = 0
@@ -215,6 +217,7 @@ final class EngineView: NSView {
     private func switchRect() -> NSRect {
         NSRect(x: bounds.midX - notchWidth / 2 - 190, y: 3, width: 180, height: barHeight - 6)
     }
+    private func menuRect() -> NSRect { NSRect(x: bounds.width - 36, y: 4, width: 26, height: barHeight - 8) }
     private func pickerCloseRect() -> NSRect { NSRect(x: bounds.width - 34, y: dropTop + 2, width: 22, height: 18) }
     private func cardRects() -> [(NSRect, Scenario)] {
         let n = CGFloat(scenarios.count)
@@ -241,6 +244,8 @@ final class EngineView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         pinnedUntil = 0
         let now = CACurrentMediaTime()
+        let m = menuRect()
+        if m.contains(p) { showMenu(at: NSPoint(x: m.maxX - 2, y: m.maxY + 4)); return }
 
         switch store.phase {
         case .idle:
@@ -269,6 +274,20 @@ final class EngineView: NSView {
         case .rest:
             if topRightRect().contains(p) { cancelTimer(abandoned: false) }
         }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard expanded else { return }
+        showMenu(at: convert(event.locationInWindow, from: nil))
+    }
+
+    /// The menu bar icon can end up hidden behind the notch when the menu bar is full,
+    /// so the same menu is always reachable from the panel itself.
+    private func showMenu(at p: NSPoint) {
+        guard let menu = makeMenu?() else { return }
+        pinnedUntil = .greatestFiniteMagnitude          // keep the panel open while the menu is up
+        menu.popUp(positioning: nil, at: p, in: self)
+        pinnedUntil = CACurrentMediaTime() + 1
     }
 
     // MARK: Drawing
@@ -420,6 +439,11 @@ final class EngineView: NSView {
         if !(store.phase == .idle && showPicker) {
             Draw.text(bar.right, at: NSPoint(x: rightX, y: barHeight / 2), size: 11, weight: .semibold, color: dim, mono: true)
         }
+
+        let mr = menuRect()
+        let menuHot = hoverPoint.map { mr.contains($0) } ?? false
+        Draw.button(mr, title: "", fill: NSColor.white.withAlphaComponent(alpha * (menuHot ? 0.22 : 0.1)), textColor: white)
+        Draw.text("•••", at: NSPoint(x: mr.midX, y: mr.midY), size: 8, weight: .bold, color: white)
 
         if store.phase == .idle && showPicker {
             drawPicker(alpha: alpha)

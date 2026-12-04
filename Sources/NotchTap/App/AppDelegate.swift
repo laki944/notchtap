@@ -18,6 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         panel.contentView = view
         view.onExpandChange = { [weak self] expanded in self?.panel.ignoresMouseEvents = !expanded }
         road.onCustomRoute = { [weak self] in self?.askCustomRoute() }
+        view.makeMenu = { [weak self] in
+            let m = NSMenu()
+            self?.fillMenu(m)
+            return m
+        }
         layout()
         panel.orderFrontRegardless()
         view.start()
@@ -36,7 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     // The menu is rebuilt every time it opens, so checkmarks and states are always current.
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    func menuNeedsUpdate(_ menu: NSMenu) { fillMenu(menu) }
+
+    /// Shared by the menu bar icon and the ⋯ button / right-click in the notch panel.
+    private func fillMenu(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(withTitle: "Open / close  (⌃⌥Space)", action: #selector(toggle), keyEquivalent: "").target = self
         menu.addItem(.separator())
@@ -62,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         newRoute.isEnabled = view.canSwitchScenario
         menu.addItem(newRoute)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit NotchTap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit NotchTap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
     }
 
     private func layout() {

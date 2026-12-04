@@ -12,13 +12,19 @@ Hover the notch for a moment (a ring fills up around it) or press **⌃⌥Space*
 | 🌳 | **Forest** | Every session grows a tree (oak, pine, maple or cherry) that is added to your forest. Bigger sessions grow bigger trees. |
 | 🩺 | **Surgeon** | Every session is one operation: prep, operate, stitch. Four operations make a shift. Coffee on the break. |
 
-Switch scenarios from the pill next to the notch or the menu bar icon.
+Switch scenarios from the pill next to the notch. The **•••** button in the top-right of the panel (or a right-click anywhere on it) opens the menu with every option, including **Quit NotchTap**. The same menu is on the menu bar icon, but macOS hides that icon behind the notch when the menu bar is full.
 
 ## Install
 
 Download the latest `.dmg` from [Releases](../../releases), open it and drag **NotchTap** to Applications.
 
-The app is not notarized by Apple, so on first launch macOS will block it. Open **System Settings → Privacy & Security** and click **Open Anyway** (or right‑click the app → Open).
+The app is not notarized by Apple, so on first launch macOS says *"NotchTap" Not Opened*. Click **Done** (not Move to Trash), then open **System Settings → Privacy & Security**, scroll to **Security** and click **Open Anyway**. You only need to do this once.
+
+Or from Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/NotchTap.app
+```
 
 Requires macOS 13 or later. Works best on a Mac with a notch; on other Macs it draws a virtual one at the top of the screen.
 
