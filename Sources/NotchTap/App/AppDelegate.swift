@@ -7,10 +7,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private let forest = ForestScenario()
     private let doctor = DoctorScenario()
     private let rocket = RocketScenario()
-    private lazy var view = EngineView(scenarios: [road, forest, doctor, rocket])
+    private let pets = PetsScenario(), farm = FarmScenario()
+    private lazy var view = EngineView(scenarios: [road, forest, doctor, rocket, pets, farm])
     private let panel = NotchPanel()
     private var statusItem: NSStatusItem!
     private var hotKeyRef: EventHotKeyRef?
+    private let updater = Updater()
 
     func applicationDidFinishLaunching(_ note: Notification) {
         UNUserNotificationCenter.current().delegate = self
@@ -39,6 +41,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
         registerHotKey()
         if CommandLine.arguments.contains("--open") { view.setExpanded(true, pinFor: 5) }
+
+        if CommandLine.arguments.contains("--install-update") {   // testing aid: update right away, no questions
+            updater.check(userInitiated: false) { [weak self] in
+                guard let self, let r = self.updater.available else { return }
+                self.updater.install(r)
+            }
+        } else {
+            updater.startAutomaticChecks()
+        }
     }
 
     // The menu is rebuilt every time it opens, so checkmarks and states are always current.
@@ -47,6 +58,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     /// Shared by the menu bar icon and the ⋯ button / right-click in the notch panel.
     private func fillMenu(_ menu: NSMenu) {
         menu.removeAllItems()
+        let version = NSMenuItem(title: "NotchTap \(Updater.currentVersion)", action: nil, keyEquivalent: "")
+        version.isEnabled = false
+        menu.addItem(version)
+        if let r = updater.available {
+            let up = NSMenuItem(title: updater.busy ? "Downloading \(r.version)…" : "⬆︎ Update to \(r.version)…",
+                                action: #selector(installUpdate), keyEquivalent: "")
+            up.target = self
+            up.isEnabled = !updater.busy
+            menu.addItem(up)
+        } else {
+            menu.addItem(withTitle: "Check for updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Open / close  (⌃⌥Space)", action: #selector(toggle), keyEquivalent: "").target = self
         menu.addItem(.separator())
 
@@ -74,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         menu.addItem(withTitle: "Save screenshot", action: #selector(saveScreenshot), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "NotchTap on GitHub ↗", action: #selector(openRepo), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Support on Ko-fi ☕", action: #selector(openKofi), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit NotchTap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
     }
 
@@ -96,6 +121,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     @objc private func openRepo() {
         NSWorkspace.shared.open(URL(string: "https://github.com/laki944/notchtap")!)
+    }
+
+    @objc private func checkForUpdates() { updater.check(userInitiated: true) }
+
+    @objc private func installUpdate() {
+        guard view.canSwitchScenario else {
+            NSApp.activate(ignoringOtherApps: true)
+            let a = NSAlert()
+            a.messageText = "Finish the session first"
+            a.informativeText = "NotchTap restarts to update. Install it when the timer isn't running."
+            a.runModal()
+            return
+        }
+        updater.offerInstall()
+    }
+
+    @objc private func openKofi() {
+        NSWorkspace.shared.open(URL(string: "https://ko-fi.com/laki944")!)
     }
 
     private func layout() {
@@ -173,6 +216,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound, .list])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.notification.request.identifier == "notchtap.update" {
+            DispatchQueue.main.async { self.installUpdate() }
+        }
+        completionHandler()
     }
 
     // Global ⌃⌥Space hotkey via Carbon (no Accessibility permission needed).

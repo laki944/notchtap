@@ -12,8 +12,8 @@ enum Snapshot {
     static let scale: CGFloat = 2
 
     static func run(dir: String, only: String?) {
-        let road = RoadScenario(), forest = ForestScenario(), doctor = DoctorScenario(), rocket = RocketScenario()
-        let all: [Scenario] = [road, forest, doctor, rocket]
+        let road = RoadScenario(), forest = ForestScenario(), doctor = DoctorScenario(), rocket = RocketScenario(), pets = PetsScenario(), farm = FarmScenario()
+        let all: [Scenario] = [road, forest, doctor, rocket, pets, farm]
         for s in all where only == nil || s.id == only {
             let view = EngineView(scenarios: all)
             view.frame = NSRect(origin: .zero, size: size)
@@ -21,6 +21,7 @@ enum Snapshot {
             view.snapshotSetup(phase: .idle, progress: 0, duration: 0)
             view.selectScenario(s.id)
             if s === road { road.startProject(from: "Home", to: "Park", length: 250) }
+            if s === pets { UserDefaults.standard.set(3, forKey: "pets.adopted"); UserDefaults.standard.set(1, forKey: "pets.bond") }
             if s === forest {
                 forest.forest = (0..<24).map { ForestScenario.Tree(date: 0, minutes: [5, 10, 15, 25, 45][$0 % 5], seed: $0 * 37 + 5) }
                 // Growth stages of every species, side by side.
@@ -93,8 +94,8 @@ enum Snapshot {
     ///   .build/debug/NotchTap --gallery <dir>
     static func gallery(dir: String) {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let road = RoadScenario(), forest = ForestScenario(), doctor = DoctorScenario(), rocket = RocketScenario()
-        let all: [Scenario] = [road, forest, doctor, rocket]
+        let road = RoadScenario(), forest = ForestScenario(), doctor = DoctorScenario(), rocket = RocketScenario(), pets = PetsScenario(), farm = FarmScenario()
+        let all: [Scenario] = [road, forest, doctor, rocket, pets, farm]
         func makeView() -> EngineView {
             let v = EngineView(scenarios: all)
             v.frame = NSRect(origin: .zero, size: size)
@@ -116,6 +117,7 @@ enum Snapshot {
             v.snapshotSetup(phase: .idle, progress: 0, duration: 0)
             v.selectScenario(s.id)
             if s === road { road.startProject(from: "Home", to: "Park", length: 250) }
+            if s === pets { UserDefaults.standard.set(3, forKey: "pets.adopted"); UserDefaults.standard.set(1, forKey: "pets.bond") }
             if s === forest {
                 forest.forest = (0..<24).map { ForestScenario.Tree(date: 0, minutes: [5, 10, 15, 25, 45][$0 % 5], seed: $0 * 37 + 5) }
             }

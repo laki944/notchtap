@@ -94,6 +94,12 @@ enum Draw {
         a.draw(at: NSPoint(x: c.x - sz.width / 2, y: c.y - sz.height / 2))
     }
 
+    /// The largest font size up to `size` at which `s` fits in `width`.
+    static func fit(_ s: String, size: CGFloat, weight: NSFont.Weight = .regular, width: CGFloat) -> CGFloat {
+        let w = NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).size().width
+        return w <= width ? size : max(6, size * width / w)
+    }
+
     static func stroke(_ c: NSColor, _ w: CGFloat, _ segs: [[NSPoint]]) {
         c.setStroke()
         for s in segs where !s.isEmpty {

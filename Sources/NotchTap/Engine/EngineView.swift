@@ -466,8 +466,10 @@ final class EngineView: NSView {
             Draw.withAlpha(alpha) { s.drawPreview(in: preview) }
             NSGraphicsContext.restoreGraphicsState()
 
-            Draw.text("\(s.emoji)  \(s.title)", at: NSPoint(x: r.midX, y: r.minY + 60), size: 11.5, weight: .semibold, color: white)
-            Draw.text(s.tagline, at: NSPoint(x: r.midX, y: r.minY + 74), size: 8.5,
+            let title = "\(s.emoji)  \(s.title)"
+            Draw.text(title, at: NSPoint(x: r.midX, y: r.minY + 60),
+                      size: Draw.fit(title, size: 11.5, weight: .semibold, width: r.width - 8), weight: .semibold, color: white)
+            Draw.text(s.tagline, at: NSPoint(x: r.midX, y: r.minY + 74), size: Draw.fit(s.tagline, size: 8.5, width: r.width - 8),
                       color: NSColor.white.withAlphaComponent(alpha * 0.55))
 
             if active {

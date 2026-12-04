@@ -7,7 +7,7 @@ final class RoadScenario: Scenario {
     override var id: String { "road" }
     override var title: String { "Road Builder" }
     override var emoji: String { "🛣" }
-    override var tagline: String { "1 meter of road per minute" }
+    override var tagline: String { "1 m of road per minute" }
 
     override func drawPreview(in r: NSRect) {
         let gy = r.maxY - 10
