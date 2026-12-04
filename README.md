@@ -2,7 +2,8 @@
 
 # NotchTap
 
-<p align="center"><a href="https://ko-fi.com/laki944"><img src="https://img.shields.io/badge/Ko--fi-Support%20NotchTap-FF5E5B?logo=ko-fi&logoColor=white" alt="Support NotchTap on Ko-fi"></a></p>
+<p align="center"><a href="https://github.com/laki944/notchtap/releases/latest"><img src="https://img.shields.io/github/v/release/laki944/notchtap?label=Download%20for%20macOS&logo=apple&logoColor=white&color=2EA043&style=for-the-badge" alt="Download NotchTap for macOS"></a>
+  <a href="https://ko-fi.com/laki944"><img src="https://img.shields.io/badge/Ko--fi-Support%20NotchTap-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge" alt="Support NotchTap on Ko-fi"></a></p>
 
 A pomodoro timer that lives around your MacBook's notch, with little animated **scenarios** that turn focus time into something you build.
 
